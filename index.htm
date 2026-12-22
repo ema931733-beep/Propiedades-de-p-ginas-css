@@ -1,0 +1,443 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cíclope: Último Bastión (Edición Planeta)</title>
+    <!-- Tailwind CSS para UI limpia y responsiva -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: estilo cómic/sci-fi -->
+    <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Chakra+Petch:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #090408;
+            font-family: 'Chakra Petch', sans-serif;
+            color: white;
+        }
+        .font-comic {
+            font-family: 'Bangers', cursive;
+            letter-spacing: 2px;
+        }
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(to bottom, #160612 0%, #3d0c1c 45%, #7c1f1a 78%, #2a0d0f 100%);
+            overflow: hidden;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+        /* Efecto de viñeta cómic */
+        .vignette {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background: radial-gradient(circle, transparent 58%, rgba(0,0,0,0.8) 100%);
+            z-index: 5;
+        }
+        /* Flash carmesí cuando se quita el visor */
+        #unleashFlash {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background: radial-gradient(circle, rgba(255,0,60,0.45) 0%, rgba(225,29,72,0.15) 60%, transparent 100%);
+            opacity: 0;
+            transition: opacity 0.15s ease;
+            z-index: 6;
+        }
+        /* Botones estilizados */
+        .btn-comic {
+            background: linear-gradient(135deg, #e11d48, #9f1239);
+            border: 3px solid #fda4af;
+            box-shadow: 0 0 20px rgba(225, 29, 72, 0.6), 4px 4px 0px #000;
+            transition: all 0.15s ease;
+        }
+        .btn-comic:hover {
+            transform: scale(1.05) translate(-2px, -2px);
+            box-shadow: 0 0 30px rgba(225, 29, 72, 0.9), 6px 6px 0px #000;
+        }
+        .btn-comic:active {
+            transform: scale(0.95) translate(2px, 2px);
+            box-shadow: 0 0 10px rgba(225, 29, 72, 0.5), 2px 2px 0px #000;
+        }
+        /* Botón especial Quitar Visor */
+        .btn-visor {
+            background: linear-gradient(135deg, #dc2626, #7f1d1d);
+            border: 2px solid #fca5a5;
+            box-shadow: 0 0 18px rgba(255, 0, 60, 0.65);
+            transition: all 0.15s ease;
+        }
+        .btn-visor.ready {
+            animation: visorPulse 1.3s infinite;
+        }
+        .btn-visor:disabled {
+            background: #1f2937;
+            border-color: #4b5563;
+            box-shadow: none;
+            color: #9ca3af;
+            cursor: not-allowed;
+        }
+        @keyframes visorPulse {
+            0%, 100% { box-shadow: 0 0 15px rgba(255,0,60,0.6), 0 0 30px rgba(255,0,60,0.3); transform: scale(1); }
+            50% { box-shadow: 0 0 25px rgba(255,0,60,0.95), 0 0 45px rgba(255,77,109,0.6); transform: scale(1.03); }
+        }
+        /* Controles táctiles */
+        .touch-btn {
+            background: rgba(255, 255, 255, 0.12);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            backdrop-filter: blur(4px);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 1.5rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+        }
+        .touch-btn:active {
+            background: rgba(225, 29, 72, 0.45);
+            border-color: #fda4af;
+        }
+        /* Slider de frecuencia del rayo */
+        input[type=range].freq-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #1f1014;
+            height: 8px;
+            border-radius: 4px;
+            border: 1px solid #f43f5e;
+            outline: none;
+        }
+        input[type=range].freq-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #fda4af;
+            border: 2px solid #e11d48;
+            box-shadow: 0 0 10px #ff003c;
+            cursor: pointer;
+        }
+        @keyframes epicPulse {
+            0%, 100% { transform: scale(1); text-shadow: 0 0 20px #ff003c, 0 0 40px #ff003c; }
+            50% { transform: scale(1.06); text-shadow: 0 0 35px #ff4d6d, 0 0 60px #ff003c; }
+        }
+        .epic-text {
+            animation: epicPulse 1.5s infinite;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- Canvas principal del juego -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Viñeta oscura y flash de Quitar Visor -->
+    <div class="vignette"></div>
+    <div id="unleashFlash"></div>
+
+    <!-- HUD Superior -->
+    <div id="hud" class="absolute top-0 left-0 right-0 p-2.5 sm:p-4 flex flex-wrap justify-between items-start gap-2.5 z-10 pointer-events-none hidden">
+        <!-- Barra de Despegue e Integridad de la Nave -->
+        <div class="w-[48%] sm:w-64 bg-black/75 border-2 border-cyan-400/70 rounded-lg p-2 shadow-[0_0_15px_rgba(34,211,238,0.25)]">
+            <div class="flex justify-between text-[11px] sm:text-xs font-bold text-cyan-300 mb-0.5">
+                <span>DESPEGUE</span>
+                <span id="launchPctText">0%</span>
+            </div>
+            <div class="w-full h-2.5 bg-gray-900 rounded overflow-hidden border border-cyan-900">
+                <div id="launchBar" class="h-full bg-gradient-to-r from-cyan-500 via-blue-400 to-white w-0 transition-all duration-150"></div>
+            </div>
+            <div class="flex justify-between text-[10px] sm:text-[11px] font-bold text-emerald-300 mt-1.5 mb-0.5">
+                <span>INTEGRIDAD NAVE</span>
+                <span id="shipHpText">100%</span>
+            </div>
+            <div class="w-full h-2 bg-gray-900 rounded overflow-hidden border border-emerald-900">
+                <div id="shipHpBar" class="h-full bg-gradient-to-r from-emerald-600 to-emerald-400 w-full transition-all duration-150"></div>
+            </div>
+        </div>
+
+        <!-- Centro: Puntuación + Frecuencia del Rayo -->
+        <div class="flex flex-col items-center gap-2 pointer-events-auto order-3 sm:order-2 w-full sm:w-auto">
+            <div class="flex gap-4 bg-black/75 border-2 border-rose-500/60 rounded-lg px-4 py-1.5 shadow-[0_0_15px_rgba(225,29,72,0.25)]">
+                <div class="text-center">
+                    <div class="text-[9px] text-gray-400 uppercase tracking-wider">Puntos</div>
+                    <div id="scoreText" class="text-lg sm:text-2xl font-comic text-rose-400 leading-none">0</div>
+                </div>
+                <div class="w-px bg-gray-700"></div>
+                <div class="text-center">
+                    <div class="text-[9px] text-gray-400 uppercase tracking-wider">Destruidos</div>
+                    <div id="killsText" class="text-lg sm:text-2xl font-comic text-yellow-400 leading-none">0</div>
+                </div>
+            </div>
+
+            <!-- Control de Frecuencia / Grosor del Rayo -->
+            <div class="flex items-center gap-2 bg-black/80 border border-rose-400/60 rounded-lg px-3 py-1.5 shadow-lg">
+                <button id="freqDownBtn" class="w-6 h-6 rounded bg-rose-950 border border-rose-500 text-rose-200 font-bold text-xs hover:bg-rose-800 cursor-pointer">-</button>
+                <div class="flex flex-col items-center">
+                    <div class="text-[10px] font-bold text-rose-300 tracking-wide">
+                        FRECUENCIA: <span id="freqLevelText" class="text-white">NV. 2</span>
+                    </div>
+                    <input id="freqSlider" type="range" min="1" max="4" step="1" value="2" class="freq-slider w-24 sm:w-28 mt-0.5">
+                </div>
+                <button id="freqUpBtn" class="w-6 h-6 rounded bg-rose-950 border border-rose-500 text-rose-200 font-bold text-xs hover:bg-rose-800 cursor-pointer">+</button>
+            </div>
+        </div>
+
+        <!-- Derecha: Calor del Visor y Botón Quitar Visor -->
+        <div class="w-[48%] sm:w-56 flex flex-col gap-2 pointer-events-auto order-2 sm:order-3">
+            <div class="bg-black/75 border-2 border-red-500/70 rounded-lg p-2 shadow-[0_0_15px_rgba(239,68,68,0.25)]">
+                <div class="flex justify-between text-[10px] sm:text-xs font-bold text-red-400 mb-0.5">
+                    <span id="heatLabel">CALOR VISOR</span>
+                    <span id="heatPctText">0%</span>
+                </div>
+                <div class="w-full h-2.5 bg-gray-900 rounded overflow-hidden border border-red-900">
+                    <div id="heatBar" class="h-full bg-gradient-to-r from-orange-500 via-red-500 to-rose-300 w-0 transition-all duration-75"></div>
+                </div>
+            </div>
+
+            <!-- Botón Quitar Lentes / Visor -->
+            <button id="visorBtn" class="btn-visor ready w-full py-1.5 px-3 rounded-lg text-xs sm:text-sm font-bold text-white uppercase tracking-wider cursor-pointer">
+                <span id="visorBtnText">QUITAR VISOR (F)</span>
+                <div class="w-full h-1 bg-black/50 rounded overflow-hidden mt-1">
+                    <div id="visorCdBar" class="h-full bg-rose-300 w-full transition-all duration-75"></div>
+                </div>
+            </button>
+        </div>
+    </div>
+
+    <!-- Controles Táctiles (pantallas pequeñas) -->
+    <div id="mobileControls" class="absolute bottom-4 left-4 right-4 flex justify-between items-center z-20 pointer-events-none hidden md:hidden">
+        <div class="flex gap-3 pointer-events-auto">
+            <button id="btnLeft" class="touch-btn w-14 h-14" aria-label="Mover Izquierda">◀</button>
+            <button id="btnRight" class="touch-btn w-14 h-14" aria-label="Mover Derecha">▶</button>
+        </div>
+        <div class="text-[11px] text-white/75 bg-black/55 px-3 py-1.5 rounded-full border border-white/20">
+            Arrastra para apuntar y disparar
+        </div>
+    </div>
+
+    <!-- Pantalla de Inicio -->
+    <div id="startScreen" class="absolute inset-0 flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm z-30 p-5 text-center">
+        <div class="inline-block px-3 py-1 mb-2 rounded-full bg-rose-600/25 border border-rose-500 text-rose-300 text-xs font-bold tracking-widest uppercase">
+            Edición Planeta • Avengers: Doomsday
+        </div>
+        <h1 class="font-comic text-5xl sm:text-7xl md:text-8xl text-transparent bg-clip-text bg-gradient-to-b from-white via-rose-200 to-rose-600 drop-shadow-[0_4px_0_rgba(0,0,0,1)] mb-2">
+            CÍCLOPE: ÚLTIMO BASTIÓN
+        </h1>
+        <p class="max-w-xl text-gray-200 text-sm sm:text-base mb-5 leading-relaxed">
+            Desde la superficie desolada de tu planeta, defiende la nave de evacuación contra los <span class="text-emerald-400 font-bold">Doombots</span> y el <span class="text-emerald-300 font-bold">Doctor Doom</span>. Ajusta la frecuencia de tu rayo óptico y <span class="text-rose-400 font-bold">quítate el visor</span> para desatar todo su poder.
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-lg w-full mb-7 text-xs sm:text-sm text-left bg-white/5 border border-white/15 rounded-xl p-4">
+            <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 bg-gray-800 border border-gray-600 rounded font-bold text-white">A / D o ◄ ►</span>
+                <span class="text-gray-300">Mover en el suelo</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 bg-gray-800 border border-gray-600 rounded font-bold text-rose-400">CLIC / ESPACIO</span>
+                <span class="text-gray-300">Apuntar y disparar</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 bg-gray-800 border border-gray-600 rounded font-bold text-yellow-400">Q / E o Rueda</span>
+                <span class="text-gray-300">Ajustar grosor/frecuencia</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 bg-rose-900 border border-rose-500 rounded font-bold text-rose-200">TECLA F</span>
+                <span class="text-rose-200">¡Quitar visor (Máximo poder)!</span>
+            </div>
+        </div>
+
+        <button id="startBtn" class="btn-comic font-comic text-3xl px-10 py-3 rounded-xl text-white cursor-pointer">
+            ¡DEFENDER EL PLANETA!
+        </button>
+    </div>
+
+    <!-- Pantalla Final (Victoria o Derrota) -->
+    <div id="endScreen" class="absolute inset-0 flex flex-col items-center justify-center bg-black/85 backdrop-blur-md z-40 p-6 text-center hidden">
+        <div id="endSubtitle" class="text-sm sm:text-base font-bold tracking-widest uppercase text-cyan-400 mb-2">
+            MISIÓN CUMPLIDA
+        </div>
+        <h2 id="endTitle" class="font-comic text-4xl sm:text-6xl md:text-7xl text-white mb-4 epic-text">
+            "¡VAYAN! ¡YO LOS CONTENGO!"
+        </h2>
+        <p id="endDesc" class="max-w-md text-gray-300 text-sm sm:text-base mb-6">
+            La nave escapó del planeta gracias a tu sacrificio. Tu rayo óptico iluminó el cielo carmesí hasta el último segundo.
+        </p>
+
+        <div class="flex gap-6 bg-white/5 border border-white/15 rounded-2xl px-8 py-4 mb-8">
+            <div class="text-center">
+                <div class="text-xs text-gray-400 uppercase">Puntuación Final</div>
+                <div id="finalScore" class="font-comic text-4xl text-rose-400">0</div>
+            </div>
+            <div class="w-px bg-white/15"></div>
+            <div class="text-center">
+                <div class="text-xs text-gray-400 uppercase">Enemigos Destruidos</div>
+                <div id="finalKills" class="font-comic text-4xl text-yellow-400">0</div>
+            </div>
+        </div>
+
+        <button id="restartBtn" class="btn-comic font-comic text-2xl sm:text-3xl px-8 py-3 rounded-xl text-white cursor-pointer">
+            VOLVER A JUGAR
+        </button>
+    </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * SISTEMA DE AUDIO SINTETIZADO (Web Audio API)
+ * Incluye zumbido modulable por frecuencia del rayo y rugido al quitar visor.
+ * ============================================================================
+ */
+class SoundEngine {
+    constructor() {
+        this.ctx = null;
+        this.beamOsc = null;
+        this.subOsc = null;
+        this.beamGain = null;
+        this.beamFilter = null;
+        this.isBeaming = false;
+        this.isUnleashed = false;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    startBeam(level = 2, unleash = false) {
+        if (!this.ctx) return;
+        const baseFreq = unleash ? 68 : (145 - level * 18); // Más grueso = más grave
+        const filterFreq = unleash ? 1200 : (480 + level * 140);
+        const vol = unleash ? 0.28 : (0.10 + level * 0.025);
+
+        if (this.isBeaming) {
+            // Actualizar tono en tiempo real si cambió la frecuencia o modo unleash
+            const now = this.ctx.currentTime;
+            if (this.beamOsc) this.beamOsc.frequency.setTargetAtTime(baseFreq, now, 0.05);
+            if (this.subOsc) this.subOsc.frequency.setTargetAtTime(baseFreq / 2, now, 0.05);
+            if (this.beamFilter) this.beamFilter.frequency.setTargetAtTime(filterFreq, now, 0.05);
+            if (this.beamGain) this.beamGain.gain.setTargetAtTime(vol, now, 0.05);
+            this.isUnleashed = unleash;
+            return;
+        }
+
+        this.isBeaming = true;
+        this.isUnleashed = unleash;
+
+        this.beamOsc = this.ctx.createOscillator();
+        this.subOsc = this.ctx.createOscillator();
+        this.beamFilter = this.ctx.createBiquadFilter();
+        this.beamGain = this.ctx.createGain();
+
+        this.beamOsc.type = 'sawtooth';
+        this.beamOsc.frequency.setValueAtTime(baseFreq, this.ctx.currentTime);
+        this.subOsc.type = 'square';
+        this.subOsc.frequency.setValueAtTime(baseFreq / 2, this.ctx.currentTime);
+
+        this.beamFilter.type = 'bandpass';
+        this.beamFilter.frequency.setValueAtTime(filterFreq, this.ctx.currentTime);
+        this.beamFilter.Q.setValueAtTime(unleash ? 1.5 : 2.5, this.ctx.currentTime);
+
+        this.beamGain.gain.setValueAtTime(0.01, this.ctx.currentTime);
+        this.beamGain.gain.exponentialRampToValueAtTime(vol, this.ctx.currentTime + 0.05);
+
+        this.beamOsc.connect(this.beamFilter);
+        this.subOsc.connect(this.beamFilter);
+        this.beamFilter.connect(this.beamGain);
+        this.beamGain.connect(this.ctx.destination);
+
+        this.beamOsc.start();
+        this.subOsc.start();
+    }
+
+    stopBeam() {
+        if (!this.isBeaming || !this.ctx) return;
+        this.isBeaming = false;
+        this.isUnleashed = false;
+        const now = this.ctx.currentTime;
+        if (this.beamGain) {
+            this.beamGain.gain.cancelScheduledValues(now);
+            this.beamGain.gain.setValueAtTime(Math.max(0.001, this.beamGain.gain.value), now);
+            this.beamGain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        }
+        const osc1 = this.beamOsc;
+        const osc2 = this.subOsc;
+        setTimeout(() => {
+            try {
+                if (osc1) osc1.stop();
+                if (osc2) osc2.stop();
+            } catch (e) {}
+        }, 110);
+        this.beamOsc = null;
+        this.subOsc = null;
+    }
+
+    playExplosion(size = 1) {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const bufferSize = this.ctx.sampleRate * 0.35;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(900 * size, now);
+        filter.frequency.exponentialRampToValueAtTime(90, now + 0.32);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.2 * Math.min(size, 1.5), now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start();
+    }
+
+    playDoomShot() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.exponentialRampToValueAtTime(95, now + 0.24);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(now + 0.26);
+    }
+
+    playOverheat() {
+        if (!th
